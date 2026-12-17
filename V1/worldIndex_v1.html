@@ -68,13 +68,13 @@
 </head>
 <body>
 <header>
-  <h1>📜 Lore<span>Forge</span></h1>
+  <h1>📜 World<span>Index</span></h1>
   <button class="primary" id="btnNew">+ New Entry</button>
   <button id="btnGraph">Graph View</button>
   <div class="spacer"></div>
   <button id="btnTheme" title="Toggle theme">☀ Theme</button>
   <button id="btnOpen">Open File…</button>
-  <button id="btnSave">Save File</button>
+  <button id="btnSave" title="Choose folder and filename (Ctrl/Cmd + S)">Save File</button>
   <button id="btnHelp" title="Keyboard shortcuts (?)">? Keys</button>
   <input type="file" id="fileinput" accept=".json,application/json" style="display:none">
 </header>
@@ -112,7 +112,7 @@
   <h2>⌨ Keyboard Shortcuts</h2>
   <table>
     <tr><td class="k">Ctrl/Cmd + N</td><td>New entry</td></tr>
-    <tr><td class="k">Ctrl/Cmd + S</td><td>Save file</td></tr>
+    <tr><td class="k">Ctrl/Cmd + S</td><td>Save file (choose folder &amp; name)</td></tr>
     <tr><td class="k">Ctrl/Cmd + O</td><td>Open file</td></tr>
     <tr><td class="k">Ctrl/Cmd + E</td><td>Save current entry</td></tr>
     <tr><td class="k">Ctrl/Cmd + G</td><td>Toggle graph view</td></tr>
@@ -138,9 +138,9 @@ let dragNode = null, dragOff = {x:0,y:0};
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
-function autosave(){ try { localStorage.setItem("loreForgeData", JSON.stringify(entries)); } catch(e){} }
+function autosave(){ try { localStorage.setItem("worldIndexData", JSON.stringify(entries)); } catch(e){} }
 function load(){
-  try { const d = JSON.parse(localStorage.getItem("loreForgeData")); if (Array.isArray(d)) entries = d; } catch(e){}
+  try { const d = JSON.parse(localStorage.getItem("worldIndexData")); if (Array.isArray(d)) entries = d; } catch(e){}
 }
 
 function allTags(){ const s = new Set(); entries.forEach(e => e.tags.forEach(t => s.add(t))); return [...s].sort(); }
@@ -230,11 +230,54 @@ function saveCurrent(){
 
 function setStatus(msg){ $("status").textContent = msg; }
 
-function downloadJSON(){
-  const blob = new Blob([JSON.stringify({app:"LoreForge",version:1,entries}, null, 2)], {type:"application/json"});
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-  a.download = "lorebook.json"; a.click(); URL.revokeObjectURL(a.href);
-  setStatus("Exported lorebook.json");
+let fileName = "lorebook.json";
+
+function jsonText(){ return JSON.stringify({ app:"worldIndex",version:1,entries }, null, 2); }
+
+function downloadJSON(name){
+  const blob = new Blob([jsonText()], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = name || fileName;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  setStatus("Exported " + (name || fileName) + " (browser downloads folder).");
+}
+
+/* Firefox/Safari have no folder picker: ask for a filename instead. */
+function askName(){
+  const n = prompt("Save as (filename):", fileName);
+  if (n === null) return null;
+  const clean = n.trim().replace(/[/\\:*?\"<>|]+/g, "");
+  return clean ? (clean.toLowerCase().endsWith(".json") ? clean : clean + ".json") : null;
+}
+
+/* Native save dialog: opens the OS file explorer so you choose folder + filename. */
+async function saveAsDialog(){
+  if (!window.showSaveFilePicker) {
+    const n = askName(); if (!n) return;
+    fileName = n; downloadJSON(n); return;
+  }
+  try {
+    const h = await showSaveFilePicker({
+      suggestedName: fileName,
+      types: [{ description: "JSON", accept: { "application/json": [".json"] } }]
+    });
+    const w = await h.createWritable();
+    await w.write(jsonText());
+    await w.close();
+    fileHandle = h; fileName = h.name;
+    setStatus("Saved to '" + fileName + "'.");
+  } catch(e){ if (e && e.name !== "AbortError") setStatus("Save cancelled/failed."); }
+}
+
+async function saveToFile(){
+  if (fileHandle && fileHandle.createWritable) {
+    const w = await fileHandle.createWritable();
+    await w.write(jsonText()); await w.close();
+    setStatus("Saved to '" + fileName + "'.");
+    return;
+  }
+  await saveAsDialog();
 }
 
 function ingest(json){
@@ -246,18 +289,12 @@ function ingest(json){
   autosave(); renderTagFilter(); renderList(); setStatus("Loaded " + entries.length + " entries.");
 }
 
-$("btnSave").onclick = async () => {
-  if (fileHandle && fileHandle.createWritable) {
-    const w = await fileHandle.createWritable();
-    await w.write(JSON.stringify({app:"LoreForge",version:1,entries}, null, 2));
-    await w.close(); setStatus("Saved to file.");
-  } else { downloadJSON(); }
-};
+$("btnSave").onclick = () => saveAsDialog();
 $("btnOpen").onclick = async () => {
   if (window.showOpenFilePicker) {
     try {
       const [h] = await showOpenFilePicker({types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
-      fileHandle = h; ingest(await h.getFile().then(f => f.text()));
+      fileHandle = h; fileName = h.name; ingest(await h.getFile().then(f => f.text()));
     } catch(e){}
   } else $("fileinput").click();
 };
@@ -342,13 +379,13 @@ $("search").oninput = ev => { searchTerm = ev.target.value.trim(); renderList();
 /* ---- Theme ---- */
 function applyTheme(t){
   document.documentElement.setAttribute("data-theme", t);
-  $("btnTheme").textContent = (t === "light" ? "🌙 Theme" : "☀ Theme");
-  try { localStorage.setItem("loreForgeTheme", t); } catch(e){}
+  $("btnTheme").textContent = (t === "light" ? "Dark Theme" : "Light Theme");
+    try { localStorage.setItem("worldIndexTheme", t); } catch(e){}
   if ($("graphwrap").classList.contains("on")) drawGraph();
 }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light"); }
 $("btnTheme").onclick = toggleTheme;
-applyTheme((() => { try { return localStorage.getItem("loreForgeTheme") || "dark"; } catch(e){ return "dark"; } })());
+    applyTheme((() => { try { return localStorage.getItem("worldIndexTheme") || "dark"; } catch(e){ return "dark"; } })());
 
 /* ---- Help overlay ---- */
 $("btnHelp").onclick = () => $("help").classList.add("on");

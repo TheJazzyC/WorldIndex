@@ -318,7 +318,7 @@ $("viewModal").addEventListener("click", ev => { if (ev.target === $("viewModal"
 
 let fileName = "lorebook.json";
 
-function jsonText(){ return JSON.stringify({ app:"worldIndex",version:1,entries }, null, 2); }
+function jsonText(){ return JSON.stringify({ app:"worldIndex",version:1.1,entries }, null, 2); }
 
 function downloadJSON(name){
   const blob = new Blob([jsonText()], {type:"application/json"});

@@ -10,6 +10,7 @@ Features:
 * Ability to link selections
 * Graph view
 * Light and Dark mode
+* Formatting and document-like view
 
 All in a self contained HTML file!
 
@@ -28,7 +29,8 @@ Honestly, I mostly prepared this for myself since I like to write creatively her
 
 \-TheJazzyC
 
-
-
 License: MIT
+
+Citation:
+"Qwen4-35B-A3B-Unbound v2.0 by nokeep (https://nokeep.ai)"
 
